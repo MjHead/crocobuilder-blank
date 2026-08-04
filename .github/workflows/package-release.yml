@@ -1,0 +1,44 @@
+name: Package WordPress theme
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out the released tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
+
+      - name: Create installable theme ZIP
+        shell: bash
+        run: |
+          theme_slug="crocobuilder-blank"
+          package_dir="$RUNNER_TEMP/$theme_slug"
+
+          mkdir -p "$package_dir"
+
+          rsync -a "$GITHUB_WORKSPACE/" "$package_dir/" \
+            --exclude=".git/" \
+            --exclude=".github/" \
+            --exclude="node_modules/" \
+            --exclude=".DS_Store" \
+            --exclude="*.zip"
+
+          cd "$RUNNER_TEMP"
+          zip -qr "$GITHUB_WORKSPACE/$theme_slug.zip" "$theme_slug"
+
+      - name: Attach ZIP to the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "${{ github.event.release.tag_name }}" \
+            crocobuilder-blank.zip \
+            --clobber
